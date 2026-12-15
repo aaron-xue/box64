@@ -171,7 +171,7 @@ jobs:
             ANDROID_GLIBC)
               PLATFORM_MACRO="-DARM64=1 -DWINLATOR_GLIBC=1 -DARM_DYNAREC=1 -DBAD_SIGNAL=1"
               COMPILER=aarch64-linux-gnu-gcc
-              sudo apt-get -y install gcc-aarch64-linux-gnu patchelf
+              sudo apt-get -y install gcc-aarch64-linux-gnu patchelf zstd
               ;;
             WOW64|ARM64EC)
               PLATFORM_MACRO="-D${{ matrix.platform }}=1 -DARM_DYNAREC=1 -DNOBOX64=1"
@@ -364,6 +364,15 @@ jobs:
           patchelf --set-rpath /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 ./box64
           tar -I 'zstd --ultra -22' -cf box64-latest.wcp box64 manifest.json
 
+      - name: "Package Winlator tzst"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
+        run: |
+          mkdir -p winlator/usr/local/bin
+          cp build/box64 winlator/usr/local/bin/
+          patchelf --set-interpreter /data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1 winlator/usr/local/bin/box64
+          patchelf --remove-rpath winlator/usr/local/bin/box64
+          tar -I 'zstd --ultra -22' -cf "box64-${BOX64_VERSION}.tzst" -C winlator .
+
       - name: "Package Rat File for MiceWine"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
         run: |
@@ -388,6 +397,15 @@ jobs:
           name: box64-latest-${{ matrix.type }}-wcp
           path: build/box64-latest.wcp
 
+      - name: "Upload Winlator tzst"
+        if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID_GLIBC' && matrix.type == 'Release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: box64-winlator-tzst
+          path: box64-${{ env.BOX64_VERSION }}.tzst
+          if-no-files-found: error
+          retention-days: 30
+
       - name: "Upload Rat File"
         if: steps.affected.outputs.skip != 'true' && matrix.platform == 'ANDROID'
         uses: actions/upload-artifact@v4
@@ -401,3 +419,39 @@ jobs:
         with:
           name: wowbox64-${{ matrix.type }}
           path: build/wowbox64-prefix/src/wowbox64-build/wowbox64.dll
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: "Download Winlator tzst"
+        uses: actions/download-artifact@v4
+        with:
+          name: box64-winlator-tzst
+          path: .
+
+      - name: "Create or update GitHub Release"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ASSET=$(ls box64-*.tzst | head -n1)
+          VERSION="${ASSET#box64-}"
+          VERSION="${VERSION%.tzst}"
+          echo "asset=${ASSET} version=${VERSION}"
+          if [[ "${{ github.event_name }}" == "release" ]]; then
+            gh release upload "${{ github.event.release.tag_name }}" "${ASSET}" --clobber
+          else
+            TAG="v${VERSION}"
+            if gh release view "${TAG}" >/dev/null 2>&1; then
+              gh release upload "${TAG}" "${ASSET}" --clobber
+            else
+              gh release create "${TAG}" "${ASSET}" \
+                --title "Box64 ${VERSION}" \
+                --notes "Box64 ${VERSION} Winlator package." \
+                --draft
+            fi
+          fi
