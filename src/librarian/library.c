@@ -998,12 +998,16 @@ static int getSymbolInSymbolMaps(library_t*lib, const char* name, int noweak, ui
             #ifdef STATICBUILD
             symbol = (void*)s->addr;
             #else
-            symbol = dlsym(lib->w.lib, name);
+            symbol = dlsym(RTLD_DEFAULT, name);
+            if(!symbol)
+                symbol = dlsym(lib->w.lib, name);
             if(!symbol && lib->w.altprefix) {
                 char newname[200];
                 strcpy(newname, lib->w.altprefix);
                 strcat(newname, name);
-                symbol = dlsym(lib->w.lib, newname);
+                symbol = dlsym(RTLD_DEFAULT, newname);
+                if(!symbol)
+                    symbol = dlsym(lib->w.lib, newname);
             }
             if(!symbol)
                 symbol = GetNativeSymbolUnversioned(lib->w.lib, name);
@@ -1068,12 +1072,16 @@ static int getSymbolInSymbolMaps(library_t*lib, const char* name, int noweak, ui
                 #ifdef STATICBUILD
                 symbol = (void*)s->addr;
                 #else
-                symbol = dlsym(lib->w.lib, name);
+                symbol = dlsym(RTLD_DEFAULT, name);
+                if(!symbol)
+                    symbol = dlsym(lib->w.lib, name);
                 if(!symbol && lib->w.altprefix) {
                     char newname[200];
                     strcpy(newname, lib->w.altprefix);
                     strcat(newname, name);
-                    symbol = dlsym(lib->w.lib, newname);
+                    symbol = dlsym(RTLD_DEFAULT, newname);
+                    if(!symbol)
+                        symbol = dlsym(lib->w.lib, newname);
                 }
                 if(!symbol)
                     symbol = GetNativeSymbolUnversioned(lib->w.lib, name);
