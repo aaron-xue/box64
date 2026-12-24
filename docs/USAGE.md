@@ -9,8 +9,16 @@ There are 3 types of Box64 builds: the regular Linux build and two Wine builds, 
 ### Configuration files
 
 In addition to environment variables, if you're using the regular Linux build, Box64 also looks for 2 places for rcfile by default: the system-wide `/etc/box64.box64rc` and user-specific `~/.box64rc`.
-While in WowBox64 or Box64EC, the configuration file is checked at `%USERPROFILE%/.box64rc` only.
-Settings priority follows this order (from highest to lowest): `~/.box64rc` > `/etc/box64.box64rc` > environment variables.
+On Linux, settings priority follows this order (from highest to lowest): `~/.box64rc` > `/etc/box64.box64rc` > environment variables.
+
+WowBox64 and Box64EC, including the native Windows on Arm builds, read only `%USERPROFILE%\.box64rc` at startup. Name a section after the executable, including `.exe` (for example, `[myapp.exe]`). Settings in a matching section override environment variables. `BOX64_RCFILE` does not change the path for these builds.
+
+To pass a Box64 option to a program on Windows, set the environment variable in PowerShell before launching it:
+
+```powershell
+$env:BOX64_DYNAREC_SAFEFLAGS = '0'
+Start-Process '.\myapp.exe'
+```
 
 Example configuration:
 
@@ -516,6 +524,13 @@ Call XInitThreads when loading X11. This is mostly for old Loki games with the L
  * 0: Do not call XInitThreads. [Default]
  * 1: Call XInitThreads as soon as libX11 is loaded.
 
+### BOX64_X87FIP
+
+Emulate the x87 instruction pointer (FIP) for 32-bit programs that read it from the saved FPU state. Available in WowBox64 and Box64EC.
+
+ * 0: Disable FIP emulation. [Default]
+ * 1: Track the address of the last non-control x87 instruction.
+
 ### BOX64_X87_NO80BITS
 
 Behaviour of x87 80bits long double. Available in WowBox64 and Box64EC.
@@ -672,9 +687,10 @@ Disable the Box64 banner. Available in WowBox64 and Box64EC.
 
 ### BOX64_NODYNAREC
 
-Forbid DynaBlock creation in the address range specified, helpful for debugging behaviour difference between DynaRec and Interpreter. Available in WowBox64 and Box64EC.
+Forbid DynaBlock creation in the address ranges specified, helpful for debugging behaviour difference between DynaRec and Interpreter. Available in WowBox64 and Box64EC.
 
  * 0xXXXXXXXX-0xYYYYYYYY: Define the range where DynaBlock creation is forbidden (inclusive-exclusive).
+ * 0xXXXXXXXX-0xYYYYYYYY:0xAAAAAAAA-0xBBBBBBBB: Multiple ':'-separated ranges where DynaBlock creation is forbidden (inclusive-exclusive).
 
 ### BOX64_NODYNAREC_DELAY
 
@@ -775,7 +791,7 @@ Only available on box64 build with trace. Adds trace of all instructions execute
  * 1: Enable trace output.
  * symbolname: Enable trace output for `symbolname` only.
  * 0xXXXXXXX-0xYYYYYYY: Enable trace output for the range of address (inclusive-exclusive).
- * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: Enable trace output only for the specified address list.
+ * 0xXXXXXXX:0xYYYYYYY:0xZZZZZZZ: Enable trace output only for the specified list, with ':'-separated entries that are either an address or a start-end range.
 
 ## Environment
 
