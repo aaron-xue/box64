@@ -115,9 +115,9 @@ static const scwrap_t syscallwrap[] = {
     //[13] = {__NR_rt_sigaction, 4},   // wrapped to use my_ version
     //[14] = {__NR_rt_sigprocmask, 4},  // wrapped so the guest cannot block the signals box64 needs
     [15] = {__NR_rt_sigreturn, 1},
-    // [16] sys_ioctl is handled in the switch below through libc ioctl()
-    // rather than a raw syscall(), so LD_PRELOAD interposition (FakeInput's
-    // evdev shim) can hook it.
+    #ifndef PPC64LE
+    [16] = {__NR_ioctl, 3},
+    #endif
     [17] = {__NR_pread64, 4},
     [18] = {__NR_pwrite64, 4},
     [19] = {__NR_readv, 3},
@@ -682,15 +682,13 @@ void EXPORT x64Syscall_linux(x64emu_t *emu)
             if(S_RAX==-1)
                 S_RAX = -errno;
             break;
-        case 16: // sys_ioctl (via libc ioctl() so LD_PRELOAD interposition works)
-            #ifdef PPC64LE
+        #ifdef PPC64LE
+        case 16: // sys_ioctl (PPC64LE needs ioctl number translation)
             S_RAX = ioctl(S_EDI, ioctl_convert(R_RSI), R_RDX);
-            #else
-            S_RAX = ioctl(S_EDI, R_RSI, R_RDX);
-            #endif
             if(S_RAX==-1)
                 S_RAX = -errno;
             break;
+        #endif
         case 6: // sys_lstat
             S_RAX = my_lstat(emu, (void*)R_RDI, (void*)R_RSI);
             if(S_RAX==-1)
